@@ -1,5 +1,5 @@
 #!/bin/bash
-# Entrypoint of the All the Mods 10 server container.
+# Entrypoint of the Myth of Grit server container.
 #
 # 1. asks CurseForge for the newest server pack and installs it when it differs from /data
 # 2. installs the NeoForge version that the pack asks for
@@ -7,10 +7,12 @@
 # 4. starts the server
 set -euo pipefail
 
-readonly MOD_ID=925200
+readonly MOD_ID=1594629
 readonly API=https://api.curseforge.com/v1
 readonly DATA=/data
 readonly STAMP="$DATA/.installed_server_version"
+
+beta=true
 
 cd "$DATA"
 
@@ -27,26 +29,35 @@ esac
 [[ -n "${CURSEFORGE_API_KEY:-}" ]] || die 98 'CURSEFORGE_API_KEY is not set. Create a free key at https://console.curseforge.com.'
 
 # ---------------------------------------------------------------- newest server pack
+
 find_server_pack() {
-  local files pack_id
+  local files
   files=$(cf_get "$API/mods/$MOD_ID/files?pageSize=50") || return 1
-  # Server packs are flagged as such or named ServerFiles-<version>.zip; the newest one wins.
-  jq -c '[.data[] | select(.isServerPack == true or (.fileName | test("^server-?files-.*[.]zip$"; "i")))]
-         | sort_by(.fileDate) | last // empty' <<<"$files" | grep . && return 0
-  # Otherwise follow the pointer from the newest regular file to its server pack.
-  pack_id=$(jq -r '[.data[] | select(.serverPackFileId != null)] | sort_by(.fileDate) | last | .serverPackFileId // empty' <<<"$files")
-  [[ -n "$pack_id" ]] || return 1
-  cf_get "$API/mods/$MOD_ID/files/$pack_id" | jq -c '.data'
+
+  if [[ "$beta" == "true" ]]; then
+    # Beta versions: MoG (Server) - b1.5
+    jq -c '[.data[] | select(
+      .fileName | test("^MoG \\(Server\\) - b[0-9.]+.*[.]zip$"; "i")
+    )] | sort_by(.fileDate) | last // empty' <<<"$files" | grep . && return 0
+  else
+    # Stable versions: MoG Server - 1.4
+    jq -c '[.data[] | select(
+      .fileName | test("^MoG Server - [0-9.]+.*[.]zip$"; "i")
+    )] | sort_by(.fileDate) | last // empty' <<<"$files" | grep . && return 0
+  fi
+
+  return 1
 }
 
 log 'Asking CurseForge for the newest server pack ...'
-pack=$(find_server_pack) || die 96 'No server pack found on CurseForge (is the API key valid?).'
-version=$(jq -r '.fileName' <<<"$pack" | sed -E 's/^[Ss]erver-?[Ff]iles-//; s/[.]zip$//')
+pack=$(find_server_pack) || die 96 'No matching MoG server pack found on CurseForge (is the API key valid?).'
+version=$(jq -r '.fileName' <<<"$pack" | sed -E 's/[.]zip$//')
 url=$(jq -r '.downloadUrl // empty' <<<"$pack")
 log "Newest server pack: $version"
 
 installed=$(cat "$STAMP" 2>/dev/null || true)
 neoforge_dir=libraries/net/neoforged/neoforge
+
 
 # ---------------------------------------------------------------- install / update
 if [[ "$installed" != "$version" || ! -d "$neoforge_dir" ]]; then
