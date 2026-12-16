@@ -2,9 +2,9 @@
 
 FROM eclipse-temurin:21-jdk
 
-LABEL version="8.7"
-LABEL org.opencontainers.image.source="https://github.com/PaddyZockt/docker-allthemods10"
-LABEL org.opencontainers.image.description="All the Mods 10 Minecraft server that installs the newest server pack from CurseForge at start-up"
+LABEL version="1.0"
+LABEL org.opencontainers.image.source="hhttps://github.com/dellis7/docker-mythofgrit"
+LABEL org.opencontainers.image.description="Myth of Grit Minecraft server that installs the newest server pack from CurseForge at start-up"
 
 # uid 99 / gid 100 are the Unraid defaults (nobody:users), so /data is writable there without extra steps.
 RUN apt-get update \
